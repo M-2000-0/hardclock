@@ -41,6 +41,15 @@ fn main() {
     for e in &trace1 { println!("t={:>4} seq={:>3}  {:?}", e.time, e.seq, e.payload); }
     println!("\nreplay check: {}", if trace1 == trace2 { "PASS (identical trace)" } else { "FAIL" });
 
+    println!("\n=== same-tick ordering demo (tie broken by seq) ===");
+    let mut t1: Sim<Msg> = Sim::new(1);
+    t1.schedule(Time(10), Msg::Timeout { id: 99 });
+    t1.schedule(Time(10), Msg::Retry { id: 99, attempt: 1 });
+    t1.schedule(Time(10), Msg::Done { id: 99 });
+    t1.run(|_, _| {});
+    for e in t1.tape() { println!("t={:>4} seq={:>3}  {:?}", e.time, e.seq, e.payload); }
+    println!("deterministic tie-break: (time,seq) ordering is total");
+
     println!("\n=== fault injection demo (drop=0.2, delay<=3, seed={}) ===", seed);
     let f1 = run_scenario(seed, 0.2, 3);
     let f2 = run_scenario(seed, 0.2, 3);
