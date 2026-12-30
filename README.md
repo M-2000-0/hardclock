@@ -1,96 +1,67 @@
 # hardclock
 
-A small, deterministic **event simulator & replay harness** written in Rust (std-only).
+Deterministic in-memory event simulator/replay harness (Rust, std-only): a simulated clock + total-order event queue + execution tape.
 
-`hardclock` runs time-dependent logic against a simulated clock and a totally ordered event queue, records a tape, and makes the same run reproducible. Same seed + same scenario = same trace.
+## Scope / invariant
+- **Scope:** library + CLI for scheduling/executing events at simulated time, recording an execution tape, and reproducing runs under the same scenario/seed/fault config.
+- **Core invariant (code/tests):** event execution order is total by `(time, seq)`; the clock does not move backward; for the same seed/scenario/fault config, the tape/trace hash is deterministic (`src/sim.rs` tests).
 
-> Built for the bugs that only happen "sometimes": timing, ordering, retries, timeouts.
+## Assumes / Guarantees / Non-Goals
 
-## What it includes
+| Category | Statement | Grounding |
+|---|---|---|
+| Assumes | Time is discrete `u64` ticks (`Time(pub u64)`). | `src/clock.rs` |
+| Assumes | Event payloads are `Eq + Clone + Debug` (Debug used in trace hash). | `src/sim.rs` |
+| Assumes | Faults (if enabled) are driven by the simulator RNG; same seed/config => same fault decisions. | `src/sim.rs`, `src/rng.rs` |
+| Guarantees | Next event is selected by `(time ASC, seq ASC)`. | `ordering_by_time_then_seq` (`src/sim.rs`) |
+| Guarantees | Same seed/scenario produces same tape and trace hash. | `deterministic_same_seed_same_trace` (`src/sim.rs`) |
+| Guarantees | Different schedule changes trace hash (smoke). | `different_schedule_changes_trace` (`src/sim.rs`) |
+| Guarantees | Scheduling in the past panics. | `cannot_schedule_in_past` (`src/sim.rs`) |
+| Guarantees | Fault injection (drop/delay) is deterministic for same seed/config. | `fault_injection_is_deterministic` (`src/sim.rs`) |
+| Guarantees | Randomized scenario (scheduling + interleaved drain/run) is deterministic for same seed. | `fuzz_random_scenario_deterministic` (`src/sim.rs`) |
+| Guarantees | Empty run is deterministic. | `empty_run_is_deterministic` (`src/sim.rs`) |
+| Guarantees | Tape is ordered by `(time, seq)` in the tested randomized scenario. | `tape_is_always_time_seq_ordered` (`src/sim.rs`) |
+| Non-Goal | No wall-clock/timezone/DST handling; this is a simulated tick clock. | `src/clock.rs` |
+| Non-Goal | No distributed consensus/network partition model; fault model is drop/delay only. | `src/sim.rs` (`FaultConfig`) |
+| Non-Goal | No tape import/replay-from-file runner in CLI (CSV export exists). | `src/tape.rs`, `src/main.rs` |
+| Non-Goal | Trace hash is not a cryptographic commitment. | `trace_hash` uses FNV-1a-style mixing (`src/sim.rs`) |
 
-- **Simulated clock** — controlled time (`u64` ticks), never moves backward.
-- **Deterministic event queue** — total order by `(time, seq)`.
-- **Schedule / run loop** — handlers execute events and can schedule future events.
-- **Tape + replay check** — executed events recorded; trace hash for quick comparison.
-- **Fault injection (v1)** — deterministic drop/delay faults driven by the sim RNG.
-- **CSV tape export** — inspect runs externally.
-- **Benchmark** — events/sec throughput mode.
-- **Tests** — ordering, determinism, backward-time panic, deterministic fault injection, randomized-scenario determinism, tape-order invariant.
-
-## Quick start
+## Verification (exact commands)
 
 ```powershell
-cargo test
-cargo run
-```
-
-### CLI
-
-```powershell
-# deterministic run (includes a fault-injection determinism demo)
+cargo test --all
 cargo run -- --seed 42
-
-# inject faults (deterministic for the same seed)
-cargo run -- --seed 42 --fault-drop 0.2 --fault-delay 5
-
-# export tape
-cargo run -- --seed 42 --export trace.csv
+cargo run -- --seed 42 --fault-drop 0.2 --fault-delay 5 --export trace.csv
+cargo run -- --bench
 ```
 
-## Example
-
-```text
-run 1: events=15 hash=0f9cff45a957e411
-run 2: events=15 hash=0f9cff45a957e411
-deterministic: true
-...
-replay check: PASS (identical trace)
+CI (GitHub Actions, `.github/workflows/ci.yml`): runs on `push`/`pull_request` on `ubuntu-latest` with stable Rust and executes:
+```sh
+cargo test --all
+cargo run -- --seed 42
 ```
 
-## Core model
+## CLI (from `src/main.rs`)
+- `--seed <u64>` (default `42`)
+- `--fault-drop <f64>` (default `0.0`)
+- `--fault-delay <u64>` (default `0`)
+- `--export <path.csv>`
+- `--bench`
 
-```text
-scenario/schedule --> [min-heap by (time, seq) + sim clock] --> handler
-                                      |
-                                      v
-                               tape (trace entries) --> replay/compare
-```
+Default mode runs the built-in request/retry/timeout demo twice, prints trace/hash, runs a fault-injection determinism demo, and optionally exports the tape.
 
-## Guarantees
+## Known failure modes / limits
+- **Scheduling in the past panics** by design (`schedule` / `Clock::advance_to`).
+- **Fault model is limited** to probabilistic drop and bounded random delay; no duplication/reorder-window/partition faults.
+- **Payload hashing uses `Debug` formatting** (`trace_hash`); hash is for determinism checks, not security.
+- **Single-threaded/in-memory only**; no persistence beyond CSV export.
+- **Benchmark output is machine/build dependent**; no throughput number is guaranteed.
+- **Large schedules are limited by memory/time** (events stored in a binary heap; tape stores executed entries).
 
-- Total event ordering: `(time, seq)`.
-- Clock never moves backward.
-- Same seed + same scenario + same fault config => identical trace.
-- No wall-clock access in the core.
-
-See [`docs/spec.md`](docs/spec.md).
-
-## Project layout
-
-```text
-hardclock/
-  src/
-    main.rs    # demo scenario (request/retry/timeout) + CLI
-    lib.rs
-    clock.rs   # simulated clock
-    event.rs   # ordered event type
-    sim.rs     # scheduler, runner, tape, faults, trace hash
-    rng.rs     # deterministic PRNG
-    tape.rs    # CSV export
-  docs/
-    spec.md
-  .github/workflows/ci.yml
-  LICENSE
-```
-
-## Roadmap
-
-- [ ] JSON tape export/import + replay-from-tape mode
-- [ ] State snapshots/checkpoints
-- [ ] More fault modes (reorder window, duplicate, partition)
-- [ ] Property tests over random scenarios
-- [ ] Library examples (retry/backoff, timer wheel, job scheduler)
+## Maintenance status
+- **Status:** active prototype / research artifact (v1).
+- **Evidence:** initial implementation and hardening commits present in git history; CI configured for tests + demo run.
+- **No stability/SLA guarantee.**
 
 ## License
-
-MIT — see [`LICENSE`](LICENSE).
+MIT (`LICENSE`, Copyright (c) 2026 Patricio Zambrano).
