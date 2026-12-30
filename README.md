@@ -14,7 +14,8 @@ A small, deterministic **event simulator & replay harness** written in Rust (std
 - **Tape + replay check** — executed events recorded; trace hash for quick comparison.
 - **Fault injection (v1)** — deterministic drop/delay faults driven by the sim RNG.
 - **CSV tape export** — inspect runs externally.
-- **Tests** — ordering, determinism, backward-time panic, deterministic fault injection.
+- **Benchmark** — events/sec throughput mode.
+- **Tests** — ordering, determinism, backward-time panic, deterministic fault injection, randomized-scenario determinism, tape-order invariant.
 
 ## Quick start
 

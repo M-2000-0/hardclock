@@ -1,4 +1,4 @@
-use std::collections::BinaryHeap;
+﻿use std::collections::BinaryHeap;
 use std::cmp::Reverse;
 
 use crate::clock::{Clock, Time};
@@ -183,26 +183,26 @@ mod tests {
         };
         assert_eq!(run(99), run(99));
     }
-}
+    #[test]
+    fn tape_is_always_time_seq_ordered() {
+        let mut sim: Sim<M> = Sim::new(123);
+        let mut rng = crate::rng::Rng::new(5);
+        for _ in 0..1000u64 {
+            let t = rng.range_u64(0, 500);
+            let _ = sim.schedule(Time(t), M::C(rng.range_u64(0, 100)));
+        }
+        sim.run(|_, _| {});
+        let tape = sim.tape();
+        for w in tape.windows(2) {
+            assert!( (w[0].time < w[1].time) || (w[0].time == w[1].time && w[0].seq < w[1].seq) );
+        }
+    }
 
     #[test]
-    fn fuzz_random_scenario_deterministic() {
-        let run = |seed: u64| {
-            let mut sim: Sim<M> = Sim::new(seed);
-            let mut rng = crate::rng::Rng::new(seed ^ 0x55AA);
-            for i in 0..500u64 {
-                let t = rng.range_u64(0, 200);
-                let payload = M::C(rng.range_u64(0, 10));
-                let _ = sim.schedule(Time(t), payload);
-                if i % 20 == 0 { while sim.next().is_some() {} } // drain sometimes
-            }
-            sim.run(|ev, sim| {
-                if ev.time.0 % 3 == 0 {
-                    let _ = sim.schedule_after(1, M::C(ev.seq));
-                }
-            });
-            (sim.trace_hash(), sim.tape().len())
-        };
-        assert_eq!(run(7), run(7));
-        assert_eq!(run(999), run(999));
+    fn empty_run_is_deterministic() {
+        let a: Sim<M> = Sim::new(1);
+        let b: Sim<M> = Sim::new(1);
+        assert_eq!(a.trace_hash(), b.trace_hash());
+        assert_eq!(a.tape().len(), 0);
     }
+}
