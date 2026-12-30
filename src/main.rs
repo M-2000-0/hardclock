@@ -2,7 +2,7 @@ use std::env;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use hardclock::{FaultConfig, Sim, Time, write_trace_csv};
+use hardclock::{FaultConfig, Sim, Time, write_trace_csv, write_trace_jsonl};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Msg {
@@ -25,6 +25,7 @@ fn main() {
     let drop: f64 = parse_arg("--fault-drop").and_then(|v| v.parse().ok()).unwrap_or(0.0);
     let delay: u64 = parse_arg("--fault-delay").and_then(|v| v.parse().ok()).unwrap_or(0);
     let export: Option<PathBuf> = parse_arg("--export").map(PathBuf::from);
+    let export_jsonl: Option<PathBuf> = parse_arg("--export-jsonl").map(PathBuf::from);
     if has_flag("--bench") { bench(); return; }
 
     println!("hardclock — deterministic event simulator & replay harness\n");
@@ -50,6 +51,12 @@ fn main() {
     if let Some(path) = export {
         match write_trace_csv(&path, &trace1) {
             Ok(_) => println!("\ntape exported: {}", path.display()),
+            Err(e) => eprintln!("export failed: {e}"),
+        }
+    }
+    if let Some(path) = export_jsonl {
+        match write_trace_jsonl(&path, &trace1) {
+            Ok(_) => println!("tape exported (jsonl): {}", path.display()),
             Err(e) => eprintln!("export failed: {e}"),
         }
     }

@@ -23,7 +23,7 @@ Deterministic in-memory event simulator/replay harness (Rust, std-only): a simul
 | Guarantees | Tape is ordered by `(time, seq)` in the tested randomized scenario. | `tape_is_always_time_seq_ordered` (`src/sim.rs`) |
 | Non-Goal | No wall-clock/timezone/DST handling; this is a simulated tick clock. | `src/clock.rs` |
 | Non-Goal | No distributed consensus/network partition model; fault model is drop/delay only. | `src/sim.rs` (`FaultConfig`) |
-| Non-Goal | No tape import/replay-from-file runner in CLI (CSV export exists). | `src/tape.rs`, `src/main.rs` |
+| Non-Goal | No tape import/replay-from-file runner in CLI (CSV/JSONL export exists). | `src/tape.rs`, `src/main.rs` |
 | Non-Goal | Trace hash is not a cryptographic commitment. | `trace_hash` uses FNV-1a-style mixing (`src/sim.rs`) |
 
 ## Verification (exact commands)
@@ -46,6 +46,7 @@ cargo run -- --seed 42
 - `--fault-drop <f64>` (default `0.0`)
 - `--fault-delay <u64>` (default `0`)
 - `--export <path.csv>`
+- `--export-jsonl <path.jsonl>`
 - `--bench`
 
 Default mode runs the built-in request/retry/timeout demo twice, prints trace/hash, runs a fault-injection determinism demo, and optionally exports the tape.

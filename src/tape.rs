@@ -12,3 +12,12 @@ pub fn write_trace_csv<P: std::fmt::Debug>(path: &Path, tape: &[TraceEntry<P>]) 
     }
     Ok(())
 }
+
+pub fn write_trace_jsonl<P: std::fmt::Debug>(path: &Path, tape: &[TraceEntry<P>]) -> io::Result<()> {
+    let mut f = File::create(path)?;
+    for e in tape {
+        let payload = format!("{:?}", e.payload).replace('"', "\\\"");
+        writeln!(f, "{{\"time\":{},\"seq\":{},\"payload\":\"{}\"}}", e.time, e.seq, payload)?;
+    }
+    Ok(())
+}
